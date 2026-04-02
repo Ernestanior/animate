@@ -42,3 +42,7 @@ backend/prisma/migrations/
 tmp/
 temp/
 *.tmp
+
+# Wrangler local state (contains secrets)
+.wrangler/
+*/.wrangler/
