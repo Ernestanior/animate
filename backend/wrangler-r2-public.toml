@@ -1,0 +1,9 @@
+# R2 Public Access Worker Configuration
+name = "r2-public-access"
+main = "r2-public-worker.js"
+compatibility_date = "2024-01-15"
+
+# R2 Bucket Binding
+[[r2_buckets]]
+binding = "STYLE_IMAGES"
+bucket_name = "story-images"

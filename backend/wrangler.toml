@@ -1,0 +1,48 @@
+# Cloudflare Workers Configuration
+name = "animate-children-story-backend"
+main = "src/index.ts"
+compatibility_date = "2024-01-15"
+compatibility_flags = ["nodejs_compat"]
+
+# D1 Database Binding
+[[d1_databases]]
+binding = "DB"
+database_name = "animate-story-generator-db"
+database_id = "67f2a37c-b168-4b88-97ad-a706415377c9"
+
+# KV Namespace Binding (for caching)
+[[kv_namespaces]]
+binding = "CACHE"
+id = "563928e8740043ea9905ca71a59dfb73"
+
+# Durable Objects Binding (for task queue)
+[[durable_objects.bindings]]
+name = "TASK_QUEUE"
+class_name = "TaskQueue"
+script_name = "animate-children-story-backend"
+
+# Durable Objects Binding (for progress broadcasting)
+[[durable_objects.bindings]]
+name = "PROGRESS_BROADCASTER"
+class_name = "ProgressBroadcaster"
+script_name = "animate-children-story-backend"
+
+# Environment Variables
+[vars]
+ENVIRONMENT = "development"
+JIMENG_API_BASE_URL = "https://api.jimeng.ai/v1"
+MAX_TASKS_PER_USER_PER_DAY = "5"
+MAX_CONCURRENT_TASKS = "10"
+# LLM configuration is loaded from .dev.vars in development
+
+# Secrets (use wrangler secret put to set these)
+# LLM_API_KEY
+# JIMENG_API_KEY
+
+# Build Configuration
+[build]
+command = "npm run build"
+
+# Development Configuration
+[dev]
+port = 8787

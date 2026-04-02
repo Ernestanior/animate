@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WebSocket Progress Example</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 800px;
+      margin: 50px auto;
+      padding: 20px;
+    }
+    .container {
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+    .progress-bar {
+      width: 100%;
+      height: 30px;
+      background-color: #f0f0f0;
+      border-radius: 15px;
+      overflow: hidden;
+      margin: 20px 0;
+    }
+    .progress-fill {
+      height: 100%;
+      background-color: #4CAF50;
+      transition: width 0.3s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-weight: bold;
+    }
+    .status {
+      padding: 10px;
+      margin: 10px 0;
+      border-radius: 4px;
+    }
+    .status.connected {
+      background-color: #d4edda;
+      color: #155724;
+    }
+    .status.error {
+      background-color: #f8d7da;
+      color: #721c24;
+    }
+    .status.completed {
+      background-color: #d1ecf1;
+      color: #0c5460;
+    }
+    button {
+      background-color: #007bff;
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 4px;
+      cursor: pointer;
+      margin-right: 10px;
+    }
+    button:hover {
+      background-color: #0056b3;
+    }
+    button:disabled {
+      background-color: #ccc;
+      cursor: not-allowed;
+    }
+    input {
+      padding: 8px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      width: 300px;
+    }
+    .log {
+      background-color: #f5f5f5;
+      padding: 10px;
+      border-radius: 4px;
+      max-height: 300px;
+      overflow-y: auto;
+      font-family: monospace;
+      font-size: 12px;
+    }
+    .log-entry {
+      margin: 5px 0;
+      padding: 5px;
+      border-left: 3px solid #007bff;
+      background-color: white;
+    }
+    .images {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 10px;
+      margin-top: 20px;
+    }
+    .image-card {
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      padding: 10px;
+      text-align: center;
+    }
+    .image-card img {
+      max-width: 100%;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <h1>WebSocket Progress Example</h1>
+  
+  <div class="container">
+    <h2>1. Create Task</h2>
+    <input type="text" id="apiUrl" placeholder="API URL (e.g., http://localhost:8787)" value="http://localhost:8787">
+    <br><br>
+    <input type="text" id="theme" placeholder="Story Theme" value="拔苗助长的成语故事">
+    <br><br>
+    <button id="createTaskBtn">Create Task</button>
+    <div id="taskIdDisplay"></div>
+  </div>
+
+  <div class="container">
+    <h2>2. Connect to WebSocket</h2>
+    <input type="text" id="wsUrl" placeholder="WebSocket URL (e.g., ws://localhost:8787)" value="ws://localhost:8787">
+    <br><br>
+    <input type="text" id="taskId" placeholder="Task ID">
+    <br><br>
+    <button id="connectBtn">Connect</button>
+    <button id="disconnectBtn" disabled>Disconnect</button>
+    <div id="connectionStatus"></div>
+  </div>
+
+  <div class="container">
+    <h2>3. Progress</h2>
+    <div class="progress-bar">
+      <div class="progress-fill" id="progressFill" style="width: 0%">0%</div>
+    </div>
+    <div id="progressMessage">Waiting for updates...</div>
+    <div id="progressDetails"></div>
+  </div>
+
+  <div class="container">
+    <h2>4. Images</h2>
+    <div id="images" class="images"></div>
+  </div>
+
+  <div class="container">
+    <h2>5. Event Log</h2>
+    <button id="clearLogBtn">Clear Log</button>
+    <div id="log" class="log"></div>
+  </div>
+
+  <script>
+    let ws = null;
+    let currentTaskId = null;
+
+    const apiUrlInput = document.getElementById('apiUrl');
+    const wsUrlInput = document.getElementById('wsUrl');
+    const themeInput = document.getElementById('theme');
+    const taskIdInput = document.getElementById('taskId');
+    const createTaskBtn = document.getElementById('createTaskBtn');
+    const connectBtn = document.getElementById('connectBtn');
+    const disconnectBtn = document.getElementById('disconnectBtn');
+    const clearLogBtn = document.getElementById('clearLogBtn');
+    const taskIdDisplay = document.getElementById('taskIdDisplay');
+    const connectionStatus = document.getElementById('connectionStatus');
+    const progressFill = document.getElementById('progressFill');
+    const progressMessage = document.getElementById('progressMessage');
+    const progressDetails = document.getElementById('progressDetails');
+    const imagesContainer = document.getElementById('images');
+    const logContainer = document.getElementById('log');
+
+    // Create task
+    createTaskBtn.addEventListener('click', async () => {
+      const apiUrl = apiUrlInput.value;
+      const theme = themeInput.value;
+
+      if (!theme) {
+        alert('Please enter a theme');
+        return;
+      }
+
+      try {
+        createTaskBtn.disabled = true;
+        addLog('Creating task...', 'info');
+
+        const response = await fetch(`${apiUrl}/api/tasks`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            theme,
+            sceneCount: 20,
+            style: '温馨卡通风格',
+          }),
+        });
+
+        const data = await response.json();
+        currentTaskId = data.taskId;
+        taskIdInput.value = currentTaskId;
+
+        taskIdDisplay.innerHTML = `<div class="status connected">Task created: ${currentTaskId}</div>`;
+        addLog(`Task created: ${currentTaskId}`, 'success');
+      } catch (error) {
+        addLog(`Error creating task: ${error.message}`, 'error');
+        taskIdDisplay.innerHTML = `<div class="status error">Error: ${error.message}</div>`;
+      } finally {
+        createTaskBtn.disabled = false;
+      }
+    });
+
+    // Connect to WebSocket
+    connectBtn.addEventListener('click', () => {
+      const wsUrl = wsUrlInput.value;
+      const taskId = taskIdInput.value;
+
+      if (!taskId) {
+        alert('Please enter a task ID');
+        return;
+      }
+
+      try {
+        ws = new WebSocket(`${wsUrl}/ws/progress?taskId=${taskId}`);
+
+        ws.onopen = () => {
+          connectionStatus.innerHTML = '<div class="status connected">Connected</div>';
+          connectBtn.disabled = true;
+          disconnectBtn.disabled = false;
+          addLog('WebSocket connected', 'success');
+        };
+
+        ws.onmessage = (event) => {
+          const message = JSON.parse(event.data);
+          handleMessage(message);
+        };
+
+        ws.onerror = (error) => {
+          connectionStatus.innerHTML = '<div class="status error">Connection error</div>';
+          addLog(`WebSocket error: ${error}`, 'error');
+        };
+
+        ws.onclose = () => {
+          connectionStatus.innerHTML = '<div class="status">Disconnected</div>';
+          connectBtn.disabled = false;
+          disconnectBtn.disabled = true;
+          addLog('WebSocket disconnected', 'info');
+        };
+      } catch (error) {
+        addLog(`Error connecting: ${error.message}`, 'error');
+      }
+    });
+
+    // Disconnect
+    disconnectBtn.addEventListener('click', () => {
+      if (ws) {
+        ws.close();
+        ws = null;
+      }
+    });
+
+    // Clear log
+    clearLogBtn.addEventListener('click', () => {
+      logContainer.innerHTML = '';
+    });
+
+    // Handle WebSocket messages
+    function handleMessage(message) {
+      addLog(`Received: ${message.type}`, 'info');
+
+      switch (message.type) {
+        case 'connected':
+          addLog(`Connection confirmed for task: ${message.taskId}`, 'success');
+          break;
+
+        case 'progress':
+          updateProgress(message.data);
+          break;
+
+        case 'task_completed':
+          handleTaskCompleted(message.data);
+          break;
+
+        case 'task_error':
+          handleTaskError(message.data);
+          break;
+
+        default:
+          addLog(`Unknown message type: ${message.type}`, 'warning');
+      }
+    }
+
+    // Update progress
+    function updateProgress(data) {
+      const { progress } = data;
+      
+      progressFill.style.width = `${progress.percentage}%`;
+      progressFill.textContent = `${progress.percentage}%`;
+      progressMessage.textContent = progress.message;
+
+      let details = `Step: ${progress.currentStep}`;
+      if (progress.currentImage && progress.totalImages) {
+        details += ` | Image: ${progress.currentImage}/${progress.totalImages}`;
+      }
+      progressDetails.textContent = details;
+
+      addLog(`Progress: ${progress.percentage}% - ${progress.message}`, 'info');
+    }
+
+    // Handle task completed
+    function handleTaskCompleted(data) {
+      connectionStatus.innerHTML = '<div class="status completed">Task Completed!</div>';
+      progressMessage.textContent = 'Task completed successfully!';
+      
+      addLog(`Task completed with ${data.images.length} images`, 'success');
+
+      // Display images
+      imagesContainer.innerHTML = '';
+      data.images.forEach(image => {
+        const card = document.createElement('div');
+        card.className = 'image-card';
+        card.innerHTML = `
+          <img src="${image.imageUrl}" alt="Scene ${image.sceneNumber}">
+          <div>Scene ${image.sceneNumber}</div>
+        `;
+        imagesContainer.appendChild(card);
+      });
+    }
+
+    // Handle task error
+    function handleTaskError(data) {
+      connectionStatus.innerHTML = `<div class="status error">Task Failed: ${data.error.message}</div>`;
+      progressMessage.textContent = `Error: ${data.error.message}`;
+      addLog(`Task error: ${data.error.message}`, 'error');
+    }
+
+    // Add log entry
+    function addLog(message, type = 'info') {
+      const entry = document.createElement('div');
+      entry.className = 'log-entry';
+      const timestamp = new Date().toLocaleTimeString();
+      entry.textContent = `[${timestamp}] ${message}`;
+      logContainer.appendChild(entry);
+      logContainer.scrollTop = logContainer.scrollHeight;
+    }
+  </script>
+</body>
+</html>
