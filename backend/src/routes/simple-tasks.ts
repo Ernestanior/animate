@@ -36,7 +36,7 @@ simpleTasks.post('/', async (c) => {
 
     // 2. 直接调用 LLM 生成故事
     const storyService = new StoryGenerationService(c.env);
-    const storyContent = await storyService.generateStory({ theme: theme.trim(), language }, taskId);
+    const storyContent = await storyService.generateStory({ theme: theme.trim(), language: language || '中文' }, taskId);
 
     // 3. 更新任务状态
     await db
@@ -170,7 +170,7 @@ simpleTasks.post('/:taskId/scenes', async (c) => {
     const { SceneSplitterService } = await import('../services/scene/SceneSplitterService');
     const sceneSplitter = new SceneSplitterService(c.env);
     const sceneScript = await sceneSplitter.splitIntoScenes(
-      { storyContent, targetSceneCount: 15, language }, // Reduced from 20 to 15 for faster generation
+      { storyContent, targetSceneCount: 15, language: language || '中文' }, // Reduced from 20 to 15 for faster generation
       isTemp ? undefined : taskId
     );
 
