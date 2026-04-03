@@ -31,14 +31,14 @@ export class StoryGenerationService {
     options: StoryGenerationOptions,
     taskId?: string
   ): Promise<StoryContent> {
-    const { theme, language = '中文' } = options;
+    const { theme, wordCount = '500-1000', language = '中文' } = options;
     const startTime = Date.now();
 
     try {
-      console.log(`Generating story for theme: ${theme} in ${language}`);
+      console.log(`Generating story for theme: ${theme} in ${language}, wordCount: ${wordCount}`);
 
       // Build prompt
-      const prompt = buildStoryGenerationPrompt(theme, language);
+      const prompt = buildStoryGenerationPrompt(theme, wordCount, language);
 
       // Call LLM API
       const response = await this.llmClient.generate({
@@ -49,14 +49,13 @@ export class StoryGenerationService {
       });
 
       const content = response.content.trim();
-      const wordCount = this.countChineseWords(content);
+      const actualWordCount = this.countChineseWords(content);
 
-      // 暂时移除字数限制，确保流程能跑通
-      console.log(`Story generated: ${wordCount} words`);
+      console.log(`Story generated: ${actualWordCount} words (requested: ${wordCount})`);
 
       const storyContent: StoryContent = {
         content,
-        wordCount,
+        wordCount: actualWordCount,
         generatedAt: new Date(),
       };
 
@@ -64,13 +63,13 @@ export class StoryGenerationService {
       await this.logApiCall(
         taskId,
         'llm',
-        { theme, prompt },
-        { content, wordCount, usage: response.usage },
+        { theme, wordCount, prompt },
+        { content, wordCount: actualWordCount, usage: response.usage },
         200,
         Date.now() - startTime
       );
 
-      console.log(`Story generated successfully: ${wordCount} words`);
+      console.log(`Story generated successfully: ${actualWordCount} words`);
 
       return storyContent;
     } catch (error) {

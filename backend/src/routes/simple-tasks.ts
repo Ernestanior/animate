@@ -12,7 +12,7 @@ const simpleTasks = new Hono<{ Bindings: Env }>();
  */
 simpleTasks.post('/', async (c) => {
   const body = await c.req.json();
-  const { theme, language = '中文' } = body;
+  const { theme, wordCount = '500-1000', language = '中文' } = body;
 
   if (!theme || typeof theme !== 'string' || theme.trim().length === 0) {
     throw new ValidationError('主题不能为空');
@@ -36,7 +36,7 @@ simpleTasks.post('/', async (c) => {
 
     // 2. 直接调用 LLM 生成故事
     const storyService = new StoryGenerationService(c.env);
-    const storyContent = await storyService.generateStory({ theme: theme.trim(), language: language || '中文' }, taskId);
+    const storyContent = await storyService.generateStory({ theme: theme.trim(), wordCount, language: language || '中文' }, taskId);
 
     // 3. 更新任务状态
     await db

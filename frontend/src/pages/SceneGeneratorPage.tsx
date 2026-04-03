@@ -20,6 +20,7 @@ export const SceneGeneratorPage: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const [storyContent, setStoryContent] = useState('');
+  const [jsonInput, setJsonInput] = useState(''); // 新增：JSON导入
   const [language, setLanguage] = useState('中文'); // 新增：语言选择
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<SceneResult | null>(null);
@@ -86,52 +87,123 @@ export const SceneGeneratorPage: React.FC = () => {
     }
   };
 
+  const handleImportJSON = () => {
+    try {
+      const parsed = JSON.parse(jsonInput);
+      
+      // 验证JSON格式
+      if (!parsed.characterDescription || !parsed.styleDescription || !Array.isArray(parsed.scenes)) {
+        throw new Error('JSON格式不正确，请确保包含 characterDescription, styleDescription 和 scenes 字段');
+      }
+
+      // 验证scenes格式
+      for (const scene of parsed.scenes) {
+        if (!scene.sceneNumber || !scene.description || !scene.characterAction || !scene.focus || !scene.narrationText) {
+          throw new Error('场景格式不正确，每个场景必须包含 sceneNumber, description, characterAction, focus, narrationText');
+        }
+      }
+
+      setResult(parsed);
+      setError('');
+      alert('JSON导入成功！');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'JSON解析失败');
+    }
+  };
+
   return (
     <>
       <Navbar />
       <div style={{ maxWidth: 1200, margin: '0 auto', padding: 20 }}>
         <h1>分镜生成器</h1>
         
-        <div style={{ marginBottom: 20 }}>
-          <label style={{ display: 'block', marginBottom: 5 }}>故事内容</label>
-          <textarea
-            value={storyContent}
-            onChange={(e) => setStoryContent(e.target.value)}
-            placeholder="粘贴你的故事内容..."
-            rows={10}
-            style={{ width: '100%', padding: 8, fontSize: 16, fontFamily: 'inherit' }}
-          />
-        </div>
+        {/* 方式1：从故事生成分镜 */}
+        <div style={{ marginBottom: 30, padding: 20, border: '2px solid #007bff', borderRadius: 8 }}>
+          <h2 style={{ marginTop: 0 }}>方式1：从故事生成分镜</h2>
+          <div style={{ marginBottom: 20 }}>
+            <label style={{ display: 'block', marginBottom: 5 }}>故事内容</label>
+            <textarea
+              value={storyContent}
+              onChange={(e) => setStoryContent(e.target.value)}
+              placeholder="粘贴你的故事内容..."
+              rows={8}
+              style={{ width: '100%', padding: 8, fontSize: 16, fontFamily: 'inherit' }}
+            />
+          </div>
 
-        <div style={{ marginBottom: 20 }}>
-          <label style={{ display: 'block', marginBottom: 5 }}>输出语言</label>
-          <select
-            value={language}
-            onChange={(e) => setLanguage(e.target.value)}
-            style={{ width: '100%', padding: 8, fontSize: 16 }}
+          <div style={{ marginBottom: 20 }}>
+            <label style={{ display: 'block', marginBottom: 5 }}>输出语言</label>
+            <select
+              value={language}
+              onChange={(e) => setLanguage(e.target.value)}
+              style={{ width: '100%', padding: 8, fontSize: 16 }}
+            >
+              <option value="中文">中文</option>
+              <option value="English">English</option>
+              <option value="日本語">日本語</option>
+              <option value="한국어">한국어</option>
+            </select>
+          </div>
+
+          <button
+            onClick={handleGenerate}
+            disabled={loading}
+            style={{
+              padding: '10px 20px',
+              fontSize: 16,
+              backgroundColor: loading ? '#ccc' : '#007bff',
+              color: 'white',
+              border: 'none',
+              borderRadius: 4,
+              cursor: loading ? 'not-allowed' : 'pointer',
+            }}
           >
-            <option value="中文">中文</option>
-            <option value="English">English</option>
-            <option value="日本語">日本語</option>
-            <option value="한국어">한국어</option>
-          </select>
+            {loading ? '生成中（约30秒）...' : '生成分镜'}
+          </button>
         </div>
 
-        <button
-          onClick={handleGenerate}
-          disabled={loading}
-          style={{
-            padding: '10px 20px',
-            fontSize: 16,
-            backgroundColor: loading ? '#ccc' : '#007bff',
-            color: 'white',
-            border: 'none',
-            borderRadius: 4,
-            cursor: loading ? 'not-allowed' : 'pointer',
-          }}
-        >
-          {loading ? '生成中（约30秒）...' : '生成分镜'}
-        </button>
+        {/* 方式2：导入JSON */}
+        <div style={{ marginBottom: 30, padding: 20, border: '2px solid #28a745', borderRadius: 8 }}>
+          <h2 style={{ marginTop: 0 }}>方式2：导入外部JSON</h2>
+          <div style={{ marginBottom: 20 }}>
+            <label style={{ display: 'block', marginBottom: 5 }}>JSON内容</label>
+            <textarea
+              value={jsonInput}
+              onChange={(e) => setJsonInput(e.target.value)}
+              placeholder='粘贴JSON格式的分镜数据，例如：
+{
+  "characterDescription": "角色描述",
+  "styleDescription": "风格描述",
+  "scenes": [
+    {
+      "sceneNumber": 1,
+      "description": "场景描述",
+      "characterAction": "角色动作",
+      "focus": "画面焦点",
+      "narrationText": "旁白文本"
+    }
+  ]
+}'
+              rows={12}
+              style={{ width: '100%', padding: 8, fontSize: 14, fontFamily: 'monospace' }}
+            />
+          </div>
+
+          <button
+            onClick={handleImportJSON}
+            style={{
+              padding: '10px 20px',
+              fontSize: 16,
+              backgroundColor: '#28a745',
+              color: 'white',
+              border: 'none',
+              borderRadius: 4,
+              cursor: 'pointer',
+            }}
+          >
+            导入JSON并生成图片
+          </button>
+        </div>
 
         {error && (
           <div style={{ marginTop: 20, padding: 10, backgroundColor: '#ffebee', color: '#c62828', borderRadius: 4 }}>

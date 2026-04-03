@@ -11,7 +11,7 @@ export const StoryGeneratorPage: React.FC = () => {
   const navigate = useNavigate();
   const [theme, setTheme] = useState('');
   const [targetAudience, setTargetAudience] = useState('3-6岁');
-  const [duration, setDuration] = useState(60);
+  const [wordCount, setWordCount] = useState('500-1000'); // 改为字数范围
   const [language, setLanguage] = useState('中文'); // 新增：语言选择
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<StoryResult | null>(null);
@@ -31,7 +31,7 @@ export const StoryGeneratorPage: React.FC = () => {
       const response = await fetch('http://localhost:8787/api/simple/tasks', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ theme, targetAudience, duration, language }),
+        body: JSON.stringify({ theme, targetAudience, wordCount, language }),
       });
 
       if (!response.ok) {
@@ -109,15 +109,18 @@ export const StoryGeneratorPage: React.FC = () => {
         </div>
 
         <div style={{ marginBottom: 20 }}>
-          <label style={{ display: 'block', marginBottom: 5 }}>时长（秒）</label>
-          <input
-            type="number"
-            value={duration}
-            onChange={(e) => setDuration(Number(e.target.value))}
-            min={30}
-            max={300}
+          <label style={{ display: 'block', marginBottom: 5 }}>字数范围</label>
+          <select
+            value={wordCount}
+            onChange={(e) => setWordCount(e.target.value)}
             style={{ width: '100%', padding: 8, fontSize: 16 }}
-          />
+          >
+            <option value="200">200字以内</option>
+            <option value="200-500">200-500字</option>
+            <option value="500-1000">500-1000字</option>
+            <option value="1000-1500">1000-1500字</option>
+            <option value="1500-2000">1500-2000字</option>
+          </select>
         </div>
 
         <button
