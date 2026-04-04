@@ -5,6 +5,7 @@ import { Navbar } from '../components/Navbar';
 interface StoryResult {
   content: string;
   wordCount: number;
+  coverImage?: string; // 新增：封面图URL
 }
 
 export const StoryGeneratorPage: React.FC = () => {
@@ -14,6 +15,7 @@ export const StoryGeneratorPage: React.FC = () => {
   const [wordCount, setWordCount] = useState('500-1000'); // 改为字数范围
   const [language, setLanguage] = useState('中文'); // 新增：语言选择
   const [loading, setLoading] = useState(false);
+  const [generatingCover, setGeneratingCover] = useState(false); // 新增：封面图生成状态
   const [result, setResult] = useState<StoryResult | null>(null);
   const [error, setError] = useState('');
 
@@ -39,10 +41,33 @@ export const StoryGeneratorPage: React.FC = () => {
       }
 
       const data = await response.json();
-      setResult({
+      const storyResult = {
         content: data.story.content,
         wordCount: data.story.wordCount,
-      });
+      };
+      setResult(storyResult);
+
+      // 自动生成封面图
+      if (data.taskId) {
+        setGeneratingCover(true);
+        try {
+          const coverResponse = await fetch(`http://localhost:8787/api/simple/tasks/${data.taskId}/cover`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ theme, language }),
+          });
+
+          if (coverResponse.ok) {
+            const coverData = await coverResponse.json();
+            setResult(prev => prev ? { ...prev, coverImage: coverData.coverImageUrl } : null);
+          }
+        } catch (coverError) {
+          console.error('封面图生成失败:', coverError);
+          // 封面图失败不影响主流程
+        } finally {
+          setGeneratingCover(false);
+        }
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : '生成失败，请重试');
     } finally {
@@ -147,6 +172,41 @@ export const StoryGeneratorPage: React.FC = () => {
 
         {result && (
           <div style={{ marginTop: 20 }}>
+            {/* 封面图 */}
+            {(result.coverImage || generatingCover) && (
+              <div style={{ marginBottom: 20 }}>
+                <h3>故事封面</h3>
+                {generatingCover ? (
+                  <div style={{ 
+                    width: '100%', 
+                    height: 300, 
+                    backgroundColor: '#f0f0f0', 
+                    display: 'flex', 
+                    alignItems: 'center', 
+                    justifyContent: 'center',
+                    borderRadius: 8,
+                  }}>
+                    <div>
+                      <div style={{ fontSize: 18, marginBottom: 10 }}>🎨 正在生成封面图...</div>
+                      <div style={{ fontSize: 14, color: '#666' }}>预计需要60秒</div>
+                    </div>
+                  </div>
+                ) : result.coverImage ? (
+                  <img 
+                    src={result.coverImage} 
+                    alt="故事封面" 
+                    style={{ 
+                      width: '100%', 
+                      maxHeight: 400, 
+                      objectFit: 'contain',
+                      borderRadius: 8,
+                      border: '1px solid #ddd',
+                    }} 
+                  />
+                ) : null}
+              </div>
+            )}
+
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
               <h2>生成结果（{result.wordCount} 字）</h2>
               <div style={{ display: 'flex', gap: 10 }}>

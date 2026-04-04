@@ -36,6 +36,97 @@ export class ImageGenerationService {
   }
 
   /**
+   * Generate a cover image for a story
+   */
+  async generateCoverImage(
+    theme: string,
+    language: string = '中文',
+    taskId?: string
+  ): Promise<GeneratedImage> {
+    const startTime = Date.now();
+
+    try {
+      console.log(`Generating cover image for theme: ${theme}`);
+
+      // 构建封面图提示词
+      const coverPrompt = this.buildCoverPrompt(theme, language);
+
+      const params: JimengImageParams = {
+        prompt: coverPrompt,
+        negativePrompt: [
+          'text', 'words', 'letters', 'numbers', 'characters', 'writing', 'typography',
+          'alphabet', 'font', 'label', 'caption', 'subtitle', 'title', 'watermark',
+          '文字', '字母', '数字', '文本', '汉字', '标签',
+          'blurry', 'low quality', 'distorted', 'deformed',
+        ].join(', '),
+        width: 1280,
+        height: 720,
+        style: 'cartoon',
+      };
+
+      // Call API
+      const response = await this.jimengClient.generateImage(params);
+      const imageUrl = await this.jimengClient.waitForCompletion(response.taskId, 120000);
+
+      const duration = Date.now() - startTime;
+
+      // Log API call
+      await this.logApiCall(
+        taskId,
+        'evolink',
+        { type: 'cover', theme, params },
+        { taskId: response.taskId, imageUrl },
+        200,
+        duration
+      );
+
+      console.log(`Cover image generated successfully: ${imageUrl}`);
+
+      return {
+        sceneNumber: 0, // 封面图使用0
+        imageUrl,
+        jimengTaskId: response.taskId,
+        generatedAt: new Date(),
+        status: 'completed',
+      };
+    } catch (error) {
+      const duration = Date.now() - startTime;
+      console.error('Failed to generate cover image:', error);
+
+      await this.logApiCall(
+        taskId,
+        'evolink',
+        { type: 'cover', theme },
+        null,
+        error instanceof ImageGenerationError ? error.statusCode : undefined,
+        duration,
+        error instanceof Error ? error.message : String(error)
+      );
+
+      throw error;
+    }
+  }
+
+  /**
+   * Build cover image prompt
+   */
+  private buildCoverPrompt(theme: string, language: string): string {
+    // 封面图需要更吸引人，展示故事主题
+    return [
+      'Children book cover illustration',
+      'Colorful and attractive design',
+      'Simple 2D cartoon style',
+      'Bright soft colors',
+      'Warm and inviting atmosphere',
+      'Main character in center',
+      'Story theme background',
+      `Theme: ${theme}`,
+      'Professional children book cover quality',
+      'Eye-catching composition',
+    ].join(', ');
+  }
+
+  /**
    * Generate a single image for a scene
    */
   async generateImage(

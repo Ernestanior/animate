@@ -229,4 +229,40 @@ simpleTasks.post('/:taskId/scenes', async (c) => {
   }
 });
 
+/**
+ * 生成故事封面图
+ * POST /api/simple/tasks/:taskId/cover
+ */
+simpleTasks.post('/:taskId/cover', async (c) => {
+  const taskId = c.req.param('taskId');
+  const body = await c.req.json();
+  const { theme, language = '中文' } = body;
+
+  if (!theme || typeof theme !== 'string') {
+    throw new ValidationError('主题不能为空');
+  }
+
+  try {
+    // 导入图片生成服务
+    const { ImageGenerationService } = await import('../services/image/ImageGenerationService');
+    const imageService = new ImageGenerationService(c.env);
+
+    // 生成封面图
+    const coverImage = await imageService.generateCoverImage(theme, language, taskId);
+
+    return c.json({
+      coverImageUrl: coverImage.imageUrl,
+      message: '封面图生成完成',
+    });
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    console.error('封面图生成失败:', errorMessage);
+    
+    return c.json({
+      error: '封面图生成失败',
+      message: errorMessage,
+    }, 500);
+  }
+});
+
 export default simpleTasks;
