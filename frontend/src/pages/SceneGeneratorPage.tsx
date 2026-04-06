@@ -7,11 +7,13 @@ interface Scene {
   description: string; // 综合描述
   narrationText: string;
   hasMainCharacter: boolean; // 是否包含主角
+  mainCharacterForm?: string; // 主角形态（如果有形态变化）
   supportingCharacters?: string[]; // 配角列表
 }
 
 interface SceneResult {
   mainCharacter: string; // 主角描述
+  characterTransformations?: Record<string, string>; // 形态变化映射
   supportingCharacters?: Record<string, string>; // 配角描述映射
   styleDescription: string;
   scenes: Scene[];
@@ -58,6 +60,7 @@ export const SceneGeneratorPage: React.FC = () => {
       const data = await response.json();
       setResult({
         mainCharacter: data.mainCharacter,
+        characterTransformations: data.characterTransformations,
         supportingCharacters: data.supportingCharacters,
         styleDescription: data.styleDescription,
         scenes: data.scenes,
@@ -83,6 +86,7 @@ export const SceneGeneratorPage: React.FC = () => {
         state: { 
           scenes: result.scenes,
           mainCharacter: result.mainCharacter,
+          characterTransformations: result.characterTransformations,
           supportingCharacters: result.supportingCharacters,
           styleDescription: result.styleDescription,
         } 
@@ -175,7 +179,11 @@ export const SceneGeneratorPage: React.FC = () => {
               onChange={(e) => setJsonInput(e.target.value)}
               placeholder='粘贴JSON格式的分镜数据，例如：
 {
-  "mainCharacter": "主角描述",
+  "mainCharacter": "主角名字",
+  "characterTransformations": {
+    "毛毛虫": "青色皮肤小虫，10条腿，花瓣形花纹",
+    "蝴蝶": "五彩斑斓翅膀，金色光芒"
+  },
   "supportingCharacters": {"配角名": "配角描述"},
   "styleDescription": "风格描述",
   "scenes": [
@@ -183,6 +191,7 @@ export const SceneGeneratorPage: React.FC = () => {
       "sceneNumber": 1,
       "description": "综合场景描述",
       "hasMainCharacter": true,
+      "mainCharacterForm": "毛毛虫",
       "supportingCharacters": [],
       "narrationText": "旁白文本"
     }
@@ -254,6 +263,14 @@ export const SceneGeneratorPage: React.FC = () => {
             <div style={{ marginBottom: 20, padding: 15, backgroundColor: '#f5f5f5', borderRadius: 4 }}>
               <h3>主角描述</h3>
               <p>{result.mainCharacter}</p>
+              {result.characterTransformations && Object.keys(result.characterTransformations).length > 0 && (
+                <>
+                  <h3>角色形态变化</h3>
+                  {Object.entries(result.characterTransformations).map(([form, desc]) => (
+                    <p key={form}><strong>{form}:</strong> {desc}</p>
+                  ))}
+                </>
+              )}
               {result.supportingCharacters && Object.keys(result.supportingCharacters).length > 0 && (
                 <>
                   <h3>配角描述</h3>
@@ -281,6 +298,9 @@ export const SceneGeneratorPage: React.FC = () => {
                   <h3>场景 {scene.sceneNumber}</h3>
                   <p><strong>场景描述：</strong>{scene.description}</p>
                   <p><strong>包含主角：</strong>{scene.hasMainCharacter ? '是' : '否'}</p>
+                  {scene.mainCharacterForm && (
+                    <p><strong>主角形态：</strong>{scene.mainCharacterForm}</p>
+                  )}
                   {scene.supportingCharacters && scene.supportingCharacters.length > 0 && (
                     <p><strong>配角：</strong>{scene.supportingCharacters.join(', ')}</p>
                   )}

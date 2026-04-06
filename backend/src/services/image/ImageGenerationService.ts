@@ -202,12 +202,14 @@ export class ImageGenerationService {
       const scene = sceneScript.scenes[i];
 
       try {
-        // Build generation context with fixed style reference
+        // Build generation context
         const context: GenerationContext = {
-          characterDescription: sceneScript.characterDescription,
+          mainCharacter: sceneScript.mainCharacter,
+          characterTransformations: sceneScript.characterTransformations,
+          supportingCharacters: sceneScript.supportingCharacters,
           styleDescription: sceneScript.styleDescription,
           referenceImageUrl: this.styleReferenceUrl || undefined,
-          referenceStrength: this.styleReferenceUrl ? 0.7 : undefined, // Higher strength for style consistency
+          referenceStrength: this.styleReferenceUrl ? 0.7 : undefined,
         };
 
         // Generate image
@@ -269,17 +271,10 @@ export class ImageGenerationService {
     scene: Scene,
     context: GenerationContext
   ): JimengImageParams {
-    // 使用纯英文提示词，避免任何中文字符导致生成文字
-    // 翻译场景描述为简单的英文关键词
-    const englishPrompt = this.translateToEnglishKeywords(
-      scene.description,
-      scene.characterAction,
-      scene.focus,
-      context.characterDescription,
-      context.styleDescription
-    );
+    // 构建场景提示词
+    const scenePrompt = this.buildScenePrompt(scene, context);
 
-    // 极强的负面提示词 - 多种语言和表达方式
+    // 极强的负面提示词
     const negativePrompt = [
       // 英文
       'text', 'words', 'letters', 'numbers', 'characters', 'writing', 'typography',
@@ -294,18 +289,17 @@ export class ImageGenerationService {
     ].join(', ');
 
     const params: JimengImageParams = {
-      prompt: englishPrompt,
+      prompt: scenePrompt,
       negativePrompt,
-      width: 1280, // 16:9 横屏，固定尺寸
+      width: 1280,
       height: 720,
       style: 'cartoon',
-      seed: context.seed, // 添加种子参数
+      seed: context.seed,
     };
 
     // Add reference images for style consistency
-    // 优先使用多张参考图，其次使用单张参考图
     if (context.referenceImageUrls && context.referenceImageUrls.length > 0) {
-      params.referenceImage = context.referenceImageUrls.join(','); // 多张图用逗号分隔
+      params.referenceImage = context.referenceImageUrls.join(',');
       params.referenceStrength = context.referenceStrength || 0.7;
     } else if (context.referenceImageUrl) {
       params.referenceImage = context.referenceImageUrl;
@@ -316,8 +310,61 @@ export class ImageGenerationService {
   }
 
   /**
-   * 将场景描述转换为英文关键词
-   * 根据场景是否包含主角和配角，动态构建提示词
+   * 构建场景提示词
+   * 根据场景中的角色动态构建
+   */
+  private buildScenePrompt(
+    scene: Scene,
+    context: GenerationContext
+  ): string {
+    const parts: string[] = [];
+
+    // 全局风格
+    parts.push('simple 2D cartoon illustration, bright soft colors, clean flat design, warm and cute, children book style');
+
+    // 风格描述
+    if (context.styleDescription) {
+      parts.push(`Style: ${context.styleDescription}`);
+    }
+
+    // 主角描述（如果场景包含主角）
+    if (scene.hasMainCharacter) {
+      let mainCharDesc = '';
+      
+      // 如果有形态变化，使用对应形态的描述
+      if (scene.mainCharacterForm && context.characterTransformations && context.characterTransformations[scene.mainCharacterForm]) {
+        mainCharDesc = `Main character (${scene.mainCharacterForm}): ${context.characterTransformations[scene.mainCharacterForm]}`;
+      } else if (context.mainCharacter) {
+        mainCharDesc = `Main character: ${context.mainCharacter}`;
+      }
+      
+      if (mainCharDesc) {
+        parts.push(mainCharDesc);
+      }
+    }
+
+    // 配角描述（如果场景包含配角）
+    if (scene.supportingCharacters && scene.supportingCharacters.length > 0 && context.supportingCharacters) {
+      const supportingDescs = scene.supportingCharacters
+        .map(name => {
+          const desc = context.supportingCharacters![name];
+          return desc ? `${name}: ${desc}` : null;
+        })
+        .filter(Boolean);
+      
+      if (supportingDescs.length > 0) {
+        parts.push(`Supporting characters: ${supportingDescs.join(', ')}`);
+      }
+    }
+
+    // 场景描述
+    parts.push(`Scene: ${scene.description}`);
+
+    return parts.join('. ');
+  }
+
+  /**
+   * 将场景描述转换为英文关键词（已废弃，使用buildScenePrompt）
    */
   private translateToEnglishKeywords(
     description: string,

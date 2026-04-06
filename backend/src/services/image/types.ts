@@ -38,7 +38,9 @@ export interface GeneratedImage {
 }
 
 export interface GenerationContext {
-  characterDescription: string;
+  mainCharacter?: string; // 主角基础描述
+  characterTransformations?: Record<string, string>; // 形态变化映射
+  supportingCharacters?: Record<string, string>; // 配角描述映射
   styleDescription: string;
   referenceImageUrl?: string;
   referenceImageUrls?: string[]; // 支持多张参考图
