@@ -4,14 +4,15 @@ import { Navbar } from '../components/Navbar';
 
 interface Scene {
   sceneNumber: number;
-  description: string;
-  characterAction: string;
-  focus: string;
+  description: string; // 综合描述
   narrationText: string;
+  hasMainCharacter: boolean; // 是否包含主角
+  supportingCharacters?: string[]; // 配角列表
 }
 
 interface SceneResult {
-  characterDescription: string;
+  mainCharacter: string; // 主角描述
+  supportingCharacters?: Record<string, string>; // 配角描述映射
   styleDescription: string;
   scenes: Scene[];
 }
@@ -56,7 +57,8 @@ export const SceneGeneratorPage: React.FC = () => {
 
       const data = await response.json();
       setResult({
-        characterDescription: data.characterDescription,
+        mainCharacter: data.mainCharacter,
+        supportingCharacters: data.supportingCharacters,
         styleDescription: data.styleDescription,
         scenes: data.scenes,
       });
@@ -80,7 +82,8 @@ export const SceneGeneratorPage: React.FC = () => {
       navigate('/image', { 
         state: { 
           scenes: result.scenes,
-          characterDescription: result.characterDescription,
+          mainCharacter: result.mainCharacter,
+          supportingCharacters: result.supportingCharacters,
           styleDescription: result.styleDescription,
         } 
       });
@@ -92,14 +95,14 @@ export const SceneGeneratorPage: React.FC = () => {
       const parsed = JSON.parse(jsonInput);
       
       // 验证JSON格式
-      if (!parsed.characterDescription || !parsed.styleDescription || !Array.isArray(parsed.scenes)) {
-        throw new Error('JSON格式不正确，请确保包含 characterDescription, styleDescription 和 scenes 字段');
+      if (!parsed.mainCharacter || !parsed.styleDescription || !Array.isArray(parsed.scenes)) {
+        throw new Error('JSON格式不正确，请确保包含 mainCharacter, styleDescription 和 scenes 字段');
       }
 
       // 验证scenes格式
       for (const scene of parsed.scenes) {
-        if (!scene.sceneNumber || !scene.description || !scene.characterAction || !scene.focus || !scene.narrationText) {
-          throw new Error('场景格式不正确，每个场景必须包含 sceneNumber, description, characterAction, focus, narrationText');
+        if (!scene.sceneNumber || !scene.description || !scene.narrationText || scene.hasMainCharacter === undefined) {
+          throw new Error('场景格式不正确，每个场景必须包含 sceneNumber, description, narrationText, hasMainCharacter');
         }
       }
 
@@ -172,14 +175,15 @@ export const SceneGeneratorPage: React.FC = () => {
               onChange={(e) => setJsonInput(e.target.value)}
               placeholder='粘贴JSON格式的分镜数据，例如：
 {
-  "characterDescription": "角色描述",
+  "mainCharacter": "主角描述",
+  "supportingCharacters": {"配角名": "配角描述"},
   "styleDescription": "风格描述",
   "scenes": [
     {
       "sceneNumber": 1,
-      "description": "场景描述",
-      "characterAction": "角色动作",
-      "focus": "画面焦点",
+      "description": "综合场景描述",
+      "hasMainCharacter": true,
+      "supportingCharacters": [],
       "narrationText": "旁白文本"
     }
   ]
@@ -248,8 +252,16 @@ export const SceneGeneratorPage: React.FC = () => {
             </div>
 
             <div style={{ marginBottom: 20, padding: 15, backgroundColor: '#f5f5f5', borderRadius: 4 }}>
-              <h3>角色描述</h3>
-              <p>{result.characterDescription}</p>
+              <h3>主角描述</h3>
+              <p>{result.mainCharacter}</p>
+              {result.supportingCharacters && Object.keys(result.supportingCharacters).length > 0 && (
+                <>
+                  <h3>配角描述</h3>
+                  {Object.entries(result.supportingCharacters).map(([name, desc]) => (
+                    <p key={name}><strong>{name}:</strong> {desc}</p>
+                  ))}
+                </>
+              )}
               <h3>风格描述</h3>
               <p>{result.styleDescription}</p>
             </div>
@@ -268,8 +280,10 @@ export const SceneGeneratorPage: React.FC = () => {
                 >
                   <h3>场景 {scene.sceneNumber}</h3>
                   <p><strong>场景描述：</strong>{scene.description}</p>
-                  <p><strong>角色动作：</strong>{scene.characterAction}</p>
-                  <p><strong>画面焦点：</strong>{scene.focus}</p>
+                  <p><strong>包含主角：</strong>{scene.hasMainCharacter ? '是' : '否'}</p>
+                  {scene.supportingCharacters && scene.supportingCharacters.length > 0 && (
+                    <p><strong>配角：</strong>{scene.supportingCharacters.join(', ')}</p>
+                  )}
                   <p><strong>旁白文本：</strong>{scene.narrationText}</p>
                 </div>
               ))}

@@ -316,8 +316,8 @@ export class ImageGenerationService {
   }
 
   /**
-   * 将中文场景描述转换为英文关键词
-   * 避免中文提示词导致生成中文文字
+   * 将场景描述转换为英文关键词
+   * 根据场景是否包含主角和配角，动态构建提示词
    */
   private translateToEnglishKeywords(
     description: string,
@@ -326,31 +326,20 @@ export class ImageGenerationService {
     characterDescription: string,
     styleDescription: string
   ): string {
-    // 第一部分：全局固定元素（确保每张图都包含这些）
+    // 全局风格
     const globalStyle = 'simple 2D cartoon illustration, bright soft colors, clean flat design, warm and cute, children book style';
     
-    // 第二部分：一致性约束（强调保持统一）
-    const consistencyConstraints = 'IMPORTANT: maintain consistent art style, same character appearance, same color palette, same drawing technique throughout all scenes';
+    // 风格描述
+    const style = styleDescription ? `Style: ${styleDescription}` : '';
     
-    // 第三部分：角色和风格（全局设定）
-    const globalCharacterAndStyle = [
-      characterDescription ? `Character: ${characterDescription}` : '',
-      styleDescription ? `Style: ${styleDescription}` : '',
-    ].filter(Boolean).join(', ');
+    // 场景描述（已经是综合描述）
+    const sceneDesc = `Scene: ${description}`;
     
-    // 第四部分：当前场景的具体内容
-    const sceneSpecific = [
-      description,
-      characterAction,
-      focus,
-    ].filter(Boolean).join(', ');
-    
-    // 组合：全局元素放在最前面，确保AI优先考虑
+    // 组合提示词
     return [
       globalStyle,
-      consistencyConstraints,
-      globalCharacterAndStyle,
-      `Scene: ${sceneSpecific}`,
+      style,
+      sceneDesc,
     ].filter(Boolean).join('. ');
   }
 

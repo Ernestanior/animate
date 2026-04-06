@@ -4,14 +4,15 @@
 
 export interface Scene {
   sceneNumber: number;
-  description: string;
-  characterAction: string;
-  focus: string;
+  description: string; // 综合描述：场景+角色+动作+焦点
   narrationText: string;
+  hasMainCharacter: boolean; // 新增：该场景是否包含主角
+  supportingCharacters?: string[]; // 新增：配角列表（如果有）
 }
 
 export interface SceneScript {
-  characterDescription: string;
+  mainCharacter: string; // 主角简短描述
+  supportingCharacters?: Record<string, string>; // 配角描述映射 {名字: 描述}
   styleDescription: string;
   scenes: Scene[];
 }

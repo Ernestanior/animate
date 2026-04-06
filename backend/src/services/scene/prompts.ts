@@ -16,37 +16,74 @@ ${storyContent}
 
 ${languageInstruction}
 
-【重要】分镜描述要简洁明了，避免过于复杂的细节：
+【关键原则】每个分镜=一个简单动作+一个简单画面
 
-1. characterDescription（角色描述）- 简洁描述主角外观：
-   - 只需要：年龄、性别、主要特征（发型/发色、服装颜色）
-   - 例如："7岁小男孩，短棕发，蓝色T恤"
-   - 不要过度描述细节
+【重要规则】：
 
-2. styleDescription（风格描述）- 简洁描述画面风格：
-   - 只需要：色调、线条风格、整体氛围
+1. mainCharacter（主角描述）：
+   - 只描述基本特征：物种/年龄、主要颜色、一个显著特征
+   - 例如："小蜗牛，棕色壳，圆圆的眼睛"
+   - 不要描述表情（如"大大的眼睛"会导致无法闭眼）
+   - 不要描述动作状态
+
+2. supportingCharacters（配角描述）：
+   - 为每个配角提供固定描述，确保前后一致
+   - 格式：{"角色名": "简短描述"}
+   - 例如：{"妈妈": "成年鹿，温柔，棕色毛发，双脚站立", "小鸟": "蓝色小鸟，黄色嘴巴"}
+   - 配角描述要包含关键姿态特征（如"双脚站立"、"四脚着地"）
+
+3. styleDescription（风格描述）：
+   - 只需要：色调、线条风格
    - 例如："温暖色调，简洁线条，卡通风格"
-   - 不要过度描述光线和背景细节
 
-3. 每个场景的描述要简短清晰：
-   - description: 用1-2句话描述场景（环境+人物位置）
-   - characterAction: 用1句话描述角色在做什么
-   - focus: 用3-5个词描述画面重点
-   - narrationText: 2-3句旁白
+4. 每个场景的描述（description）：
+   - 【必须】一个场景只能有一个动作
+   - 【必须】综合描述：环境+角色+动作+焦点，全部写在一起
+   - 【禁止】包含任何对话或引号
+   - 【禁止】多个动作（如"尝试...发现...决定..."要拆成3个场景）
+   - 好的例子："小蜗牛在石头前停下，看着挡路的大石头"
+   - 坏的例子："小蜗牛尝试从左边绕过石头，发现不行，又试试右边"（太多动作）
 
-4. 场景数量：${sceneCount}个（建议10-20个）
+5. hasMainCharacter（是否有主角）：
+   - true: 该场景包含主角
+   - false: 该场景不包含主角（如纯景物、其他角色的场景）
+
+6. supportingCharacters（场景中的配角）：
+   - 列出该场景中出现的配角名字
+   - 例如：["妈妈", "小鸟"]
+   - 如果没有配角，设为空数组 []
+
+7. narrationText（旁白）：
+   - 1-2句简短旁白
+   - 不要包含对话
+
+8. 场景数量：${sceneCount}个
+
+【拆分示例】：
+坏的拆分："小蜗牛尝试从左边绕过，发现不行，又试试右边，最后决定从下面钻过去"
+好的拆分：
+- 场景1："小蜗牛尝试从石头左边绕过"
+- 场景2:"小蜗牛发现左边走不通，停下来思考"
+- 场景3："小蜗牛尝试从石头右边绕过"
+- 场景4："小蜗牛发现右边也不行"
+- 场景5："小蜗牛发现石头下方有缝隙"
+- 场景6："小蜗牛从石头下方的缝隙钻过去"
 
 请严格按照以下JSON格式输出，不要包含任何其他文字：
 {
-  "characterDescription": "简洁的角色描述",
+  "mainCharacter": "主角简短描述（不含表情和动作）",
+  "supportingCharacters": {
+    "角色名1": "固定描述（含姿态特征）",
+    "角色名2": "固定描述（含姿态特征）"
+  },
   "styleDescription": "简洁的风格描述",
   "scenes": [
     {
       "sceneNumber": 1,
-      "description": "简短的场景描述",
-      "characterAction": "简短的动作描述",
-      "focus": "画面焦点关键词",
-      "narrationText": "旁白文案"
+      "description": "综合描述：环境+角色+单一动作+焦点",
+      "hasMainCharacter": true,
+      "supportingCharacters": ["角色名1"],
+      "narrationText": "简短旁白"
     }
   ]
 }`;
@@ -55,13 +92,13 @@ ${languageInstruction}
 function getLanguageInstruction(language: string): string {
   switch (language) {
     case 'English':
-      return '【IMPORTANT】Generate ALL text fields (description, characterAction, focus, narrationText) in English. Use simple English suitable for children aged 3-8.';
+      return '【IMPORTANT】Generate ALL text fields in English. Use simple English suitable for children aged 3-8.';
     case '日本語':
-      return '【重要】すべてのテキストフィールド（description、characterAction、focus、narrationText）を日本語で生成してください。3-8歳の子供に適した簡単な日本語を使用してください。';
+      return '【重要】すべてのテキストフィールドを日本語で生成してください。3-8歳の子供に適した簡単な日本語を使用してください。';
     case '한국어':
-      return '【중요】모든 텍스트 필드(description, characterAction, focus, narrationText)를 한국어로 생성해주세요. 3-8세 어린이에게 적합한 간단한 한국어를 사용해주세요.';
+      return '【중요】모든 텍스트 필드를 한국어로 생성해주세요. 3-8세 어린이에게 적합한 간단한 한국어를 사용해주세요。';
     case '中文':
     default:
-      return '【重要】所有文本字段（description、characterAction、focus、narrationText）都必须用中文生成。使用适合3-8岁儿童的简单中文词汇。';
+      return '【重要】所有文本字段都必须用中文生成。使用适合3-8岁儿童的简单中文词汇。';
   }
 }
