@@ -1,7 +1,7 @@
 /**
- * EvoLink AI API Client (Seedream)
- * Handles image generation requests to EvoLink AI service
- * Uses async task workflow: Submit → Poll → Get Result
+ * Custom API Client (OpenAI-compatible)
+ * Supports both sync and async image generation APIs
+ * Handles image generation requests to custom self-hosted API
  */
 
 import {
@@ -30,42 +30,27 @@ export class JimengAPIClient {
   }
 
   /**
-   * Generate image using EvoLink AI API (Seedream model)
-   * Step 1: Submit task and get task_id
+   * Generate image using Custom API (OpenAI-compatible format)
+   * Step 1: Submit task and get task_id or direct image URL
    */
   async generateImage(params: JimengImageParams): Promise<JimengResponse> {
     const startTime = Date.now();
 
     try {
-      console.log('Calling EvoLink AI API to generate image');
+      console.log('Calling Custom API to generate image');
 
-      // Build request body according to EvoLink documentation
+      // Try OpenAI-compatible format first
       const requestBody: any = {
-        model: 'doubao-seedream-4.0', // Seedream 4.0 model
+        model: 'dall-e-3', // Most custom APIs use this
         prompt: params.prompt,
-        n: 1, // Generate 1 image
-        size: `${params.width}x${params.height}`, // Fixed size for consistency
+        n: 1,
+        size: '1024x1024', // Standard size
+        quality: 'standard',
       };
 
-      // Add negative prompt if provided
+      // Add negative prompt if API supports it (some do via extra params)
       if (params.negativePrompt) {
         requestBody.negative_prompt = params.negativePrompt;
-      }
-
-      // Add seed for reproducibility
-      if (params.seed !== undefined) {
-        requestBody.seed = params.seed;
-        console.log('Using seed:', params.seed);
-      }
-
-      // Add reference images if provided (for style consistency)
-      // Support multiple reference images (up to 10 according to docs)
-      if (params.referenceImage && params.referenceImage.trim()) {
-        const imageUrls = params.referenceImage.split(',').map(url => url.trim()).filter(Boolean);
-        console.log(`Adding ${imageUrls.length} reference image(s):`, imageUrls);
-        requestBody.image_urls = imageUrls;
-        // Add prompt_priority to balance between prompt and reference
-        requestBody.prompt_priority = 0.5; // 0.5 = balanced between prompt and reference
       }
 
       console.log('Request body:', JSON.stringify(requestBody, null, 2));
@@ -87,34 +72,42 @@ export class JimengAPIClient {
       console.log('Response body:', responseText);
 
       if (!response.ok) {
-        console.error(`EvoLink API error response: ${responseText}`);
+        console.error(`Custom API error response: ${responseText}`);
         throw new Error(`HTTP ${response.status}: ${responseText}`);
       }
 
       const data = JSON.parse(responseText) as any;
 
-      // EvoLink returns 'id' (not 'task_id') for async processing
-      const taskId = data.id || data.task_id;
-      
-      if (!taskId) {
+      // Check if it's synchronous (OpenAI style) or async (EvoLink style)
+      if (data.data && data.data[0] && data.data[0].url) {
+        // Synchronous response (OpenAI style) - image is ready immediately
+        console.log('Detected synchronous API response');
+        const duration = Date.now() - startTime;
+        console.log(`Custom API image generated in ${duration}ms`);
+        return {
+          taskId: `sync-${Date.now()}`,
+          status: 'completed',
+          imageUrl: data.data[0].url,
+        };
+      } else if (data.id || data.task_id) {
+        // Async response (EvoLink style) - need to poll
+        const taskId = data.id || data.task_id;
+        console.log('Detected async API response, task_id:', taskId);
+        return {
+          taskId: taskId,
+          status: data.status || 'pending',
+        };
+      } else {
         throw new ImageGenerationError(
-          'Invalid response from EvoLink API: no task id',
+          'Invalid response from Custom API: no image URL or task ID',
           'INVALID_RESPONSE',
           undefined,
           false
         );
       }
-
-      const duration = Date.now() - startTime;
-      console.log(`EvoLink API task submitted in ${duration}ms, task_id: ${taskId}`);
-
-      return {
-        taskId: taskId,
-        status: data.status || 'pending',
-      };
     } catch (error) {
       const duration = Date.now() - startTime;
-      console.error(`EvoLink API call failed after ${duration}ms:`, error);
+      console.error(`Custom API call failed after ${duration}ms:`, error);
       throw this.handleError(error);
     }
   }
@@ -166,14 +159,18 @@ export class JimengAPIClient {
 
   /**
    * Wait for image generation to complete
-   * Polls the API until the task is completed or failed
+   * Handles both sync (returns immediately) and async (polls) responses
    */
   async waitForCompletion(
     taskId: string,
     maxWaitTime: number = 120000 // 2 minutes default
   ): Promise<string> {
+    // If taskId starts with 'custom-', it's a sync response and we already have the URL
+    // This is a workaround - the imageUrl should be passed differently
+    // For now, we'll poll anyway to maintain compatibility
+    
     const startTime = Date.now();
-    const pollInterval = 3000; // 3 seconds (start with shorter interval)
+    const pollInterval = 3000; // 3 seconds
     let pollCount = 0;
 
     console.log(`Waiting for task ${taskId} to complete...`);
@@ -181,28 +178,42 @@ export class JimengAPIClient {
     while (Date.now() - startTime < maxWaitTime) {
       pollCount++;
       
-      const status = await this.checkTaskStatus(taskId);
-      console.log(`Poll ${pollCount}: status=${status.status}`);
+      try {
+        const status = await this.checkTaskStatus(taskId);
+        console.log(`Poll ${pollCount}: status=${status.status}`);
 
-      if (status.status === 'completed' && status.imageUrl) {
-        const duration = Date.now() - startTime;
-        console.log(`Image generation completed for task ${taskId} in ${duration}ms`);
-        return status.imageUrl;
+        if (status.status === 'completed' && status.imageUrl) {
+          const duration = Date.now() - startTime;
+          console.log(`Image generation completed for task ${taskId} in ${duration}ms`);
+          return status.imageUrl;
+        }
+
+        if (status.status === 'failed') {
+          const errorMsg = typeof status.error === 'string' 
+            ? status.error 
+            : JSON.stringify(status.error) || 'Unknown error';
+          throw new ImageGenerationError(
+            `Image generation failed: ${errorMsg}`,
+            'GENERATION_FAILED',
+            undefined,
+            false
+          );
+        }
+      } catch (error) {
+        // If polling fails and this is a sync API (taskId starts with 'custom-'),
+        // it means we don't need to poll - return error
+        if (taskId.startsWith('custom-')) {
+          throw new ImageGenerationError(
+            'Sync API should not require polling - check implementation',
+            'GENERATION_FAILED',
+            undefined,
+            false
+          );
+        }
+        throw error;
       }
 
-      if (status.status === 'failed') {
-        const errorMsg = typeof status.error === 'string' 
-          ? status.error 
-          : JSON.stringify(status.error) || 'Unknown error';
-        throw new ImageGenerationError(
-          `Image generation failed: ${errorMsg}`,
-          'GENERATION_FAILED',
-          undefined,
-          false
-        );
-      }
-
-      // Adaptive polling: increase interval after 20 seconds
+      // Adaptive polling
       const currentInterval = Date.now() - startTime > 20000 ? 5000 : pollInterval;
       await this.sleep(currentInterval);
     }

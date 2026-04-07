@@ -23,15 +23,16 @@ export class ImageGenerationService {
 
   constructor(env: Env) {
     this.env = env;
+    
+    // 使用自营API替代EvoLink
     this.jimengClient = new JimengAPIClient({
-      apiKey: env.JIMENG_API_KEY,
-      baseUrl: env.JIMENG_API_BASE_URL,
+      apiKey: env.CUSTOM_API_KEY || env.JIMENG_API_KEY,
+      baseUrl: env.CUSTOM_API_BASE_URL || env.JIMENG_API_BASE_URL,
       timeout: 60000, // 60 seconds
       maxRetries: 3,
     });
     
     // Use style reference image URL from environment or default
-    // For now, we'll use a placeholder - you need to upload the image to R2 or a public URL
     this.styleReferenceUrl = env.STYLE_REFERENCE_URL || '';
   }
 
@@ -73,7 +74,7 @@ export class ImageGenerationService {
       // Log API call
       await this.logApiCall(
         taskId,
-        'evolink',
+        'custom-api',
         { type: 'cover', theme, params },
         { taskId: response.taskId, imageUrl },
         200,
@@ -95,7 +96,7 @@ export class ImageGenerationService {
 
       await this.logApiCall(
         taskId,
-        'evolink',
+        'custom-api',
         { type: 'cover', theme },
         null,
         error instanceof ImageGenerationError ? error.statusCode : undefined,
@@ -404,13 +405,37 @@ export class ImageGenerationService {
 
     for (let attempt = 1; attempt <= maxRetries; attempt++) {
       try {
-        const startTime = Date.now();
-
-        // Call EvoLink API (async task mode)
-        // Step 1: Submit task
         const response = await this.jimengClient.generateImage(params);
         
-        // Step 2: Wait for completion (polls automatically)
+        // Check if it's a synchronous response (image already generated)
+        if (response.status === 'completed' && response.imageUrl) {
+          // Sync API - image is ready immediately
+          console.log(`Sync API: Image ready immediately`);
+          const duration = Date.now() - startTime;
+
+          await this.logApiCall(
+            taskId,
+            'custom-api',
+            { sceneNumber, params },
+            { taskId: response.taskId, imageUrl: response.imageUrl },
+            200,
+            duration
+          );
+
+          if (taskId) {
+            await this.updateSceneRetryCount(taskId, sceneNumber, retryCount);
+          }
+
+          return {
+            sceneNumber,
+            imageUrl: response.imageUrl,
+            jimengTaskId: response.taskId,
+            generatedAt: new Date(),
+            status: 'completed',
+          };
+        }
+        
+        // Async API - need to wait for completion
         const imageUrl = await this.jimengClient.waitForCompletion(
           response.taskId,
           120000 // 2 minutes
@@ -421,7 +446,7 @@ export class ImageGenerationService {
         // Log successful API call
         await this.logApiCall(
           taskId,
-          'evolink',
+          'custom-api',
           { sceneNumber, params },
           { taskId: response.taskId, imageUrl },
           200,
